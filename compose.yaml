@@ -1,0 +1,48 @@
+services:
+  mysql:
+    image: docker.io/library/mysql:8
+    container_name: tempconverter-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks:
+      - tempconverter-net
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - mysqladmin ping -h localhost -uroot -p${MYSQL_ROOT_PASSWORD}
+      interval: 10s
+      timeout: 5s
+      retries: 15
+
+  tempconverter:
+    image: localhost/tempconverter:dev
+    container_name: tempconverter-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_HOST: mysql
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASS: ${DB_PASS}
+      STUDENT: ${STUDENT}
+      COLLEGE: ${COLLEGE}
+    ports:
+      - "5000:5000"
+    networks:
+      - tempconverter-net
+
+networks:
+  tempconverter-net:
+    name: tempconverter-net
+
+volumes:
+  mysql-data:
+    name: tempconverter-mysql-data
