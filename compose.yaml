@@ -21,7 +21,7 @@ services:
       retries: 15
 
   tempconverter:
-    image: localhost/tempconverter:dev
+    image: docker.io/ppavicic14/tempconverter:dev 
     container_name: tempconverter-app
     restart: unless-stopped
     depends_on:
@@ -46,3 +46,4 @@ networks:
 volumes:
   mysql-data:
     name: tempconverter-mysql-data
+
