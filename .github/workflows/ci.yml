@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - devops-project
+      - main
+  pull_request:
+    branches:
+      - devops-project
+      - main
+  workflow_dispatch:
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: RootPass2026!
+          MYSQL_DATABASE: tempconverter
+          MYSQL_USER: tempconverter_user
+          MYSQL_PASSWORD: TempPass2026!
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -uroot -pRootPass2026!"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+
+      - name: Set up Python
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Run unit tests
+        env:
+          DB_USER: tempconverter_user
+          DB_PASS: TempPass2026!
+          DB_HOST: 127.0.0.1
+          DB_NAME: tempconverter
+          STUDENT: Paulina Pavicic
+          COLLEGE: Algebra Bernays University
+        run: |
+          pytest -v tests/test_unit.py
+
+      - name: Start Flask application
+        env:
+          DB_USER: tempconverter_user
+          DB_PASS: TempPass2026!
+          DB_HOST: 127.0.0.1
+          DB_NAME: tempconverter
+          STUDENT: Paulina Pavicic
+          COLLEGE: Algebra Bernays University
+        run: |
+          python app.py > flask.log 2>&1 &
+          echo $! > flask.pid
+
+      - name: Wait for Flask application
+        run: |
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5000/ > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Flask application did not start."
+          cat flask.log
+          exit 1
+
+      - name: Run integration tests
+        env:
+          APP_URL: http://127.0.0.1:5000/
+        run: |
+          pytest -v tests/test_integration.py
+
+      - name: Build container image
+        run: |
+          docker build -t tempconverter:ci .
